@@ -5566,21 +5566,21 @@ tests = ["pytest"]
 
 [[package]]
 name = "putfs"
-version = "0.6.5"
+version = "0.6.6"
 description = "Efficient HTTP blob storage over local filesystem"
 optional = false
 python-versions = "<3.16,>=3.11"
 groups = ["main", "dev"]
 files = [
-    {file = "putfs-0.6.5-py3-none-any.whl", hash = "sha256:fad720ab9b88ed00fb6adb1c40adbb1cbe30e9899ee3bc97ae6cc8921d0b6ebe"},
-    {file = "putfs-0.6.5.tar.gz", hash = "sha256:ca08ed70d3a9b3976da0ed4482259b7999b5d8b5d9391911b405a9621e14d9d0"},
+    {file = "putfs-0.6.6-py3-none-any.whl", hash = "sha256:02550f75dbf05492bc936fe6c89d8ebe4ad9de33b0c6d2932b1a31d77e12ad08"},
+    {file = "putfs-0.6.6.tar.gz", hash = "sha256:aa74343754bbecc3bdd66419283e94f3107833f08186b6bcea74f8530b0fd87b"},
 ]
 markers = {main = "extra == \"api\""}
 
 [package.dependencies]
 anyio = ">=4.15.1,<5.0.0"
 anystore = {version = ">=1.5.8,<2.0.0", extras = ["http"], optional = true, markers = "extra == \"client\""}
-granian = ">=2.8.8,<3.0.0"
+granian = ">=2.8.10,<3.0.0"
 starlette = ">=1.10.0,<2.0.0"
 tqdm = {version = ">=4.70.0,<5.0.0", optional = true, markers = "extra == \"client\""}
 uvloop = ">=0.23.0,<0.24.0"
@@ -8215,4 +8215,4 @@ s3 = ["s3fs"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.15"
-content-hash = "182a80f7563491a1b975fc683371e8bbefcdd3f20c47d67a70b8cc0f391057b3"
+content-hash = "1881a2c5dc261fcda96c784db0970fe95b5fab005acc39a8bd583c97593604af"
