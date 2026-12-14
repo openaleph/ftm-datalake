@@ -27,6 +27,9 @@ def test_logic_pages_roundtrip():
     text = fh.getvalue()
 
     assert len(index) == len(PAGES) * ENTRY_SIZE
+    lines = index.decode().splitlines()
+    assert lines[0] == "000000000000 000000000010"
+    assert lines[1] == "000000000011 000000000011"
     assert count_pages(len(index)) == len(PAGES)
     assert text == "\f".join(PAGES).encode()
     for number, page in enumerate(PAGES, 1):

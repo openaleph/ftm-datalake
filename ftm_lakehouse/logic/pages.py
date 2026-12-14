@@ -1,19 +1,24 @@
 """Paged text: all pages of a document in one text file, and an index of the
 byte range of each page in it.
 
-The text holds the pages joined by a form feed. The index is one pair of
-unsigned 64-bit little-endian byte positions per page, ``(start, end)``, the
-form feed outside of it.
+The text holds the pages joined by a form feed. The index is plain text too,
+one line of fixed width per page: the ``start`` and ``end`` byte position of
+the page as zero-padded decimals, the form feed outside of it::
+
+    000000000000 000000000054
+    000000000055 000000000109
 """
 
-import struct
 from typing import IO, Iterable
 
 PAGE_SEPARATOR = b"\f"
 """Written between two pages"""
 
-ENTRY_SIZE = 16
-"""Bytes per page in the index"""
+POSITION_DIGITS = 12
+"""Digits per byte position, enough for a text of 931 GiB"""
+
+ENTRY_SIZE = 2 * POSITION_DIGITS + 2
+"""Bytes per page in the index: two positions, a space and a newline"""
 
 
 def write_pages(fh: IO[bytes], pages: Iterable[str]) -> bytes:
@@ -24,7 +29,7 @@ def write_pages(fh: IO[bytes], pages: Iterable[str]) -> bytes:
         pages: The page texts in order, empty pages included
 
     Returns:
-        The packed index of the page ranges
+        The index of the page ranges
     """
     position = 0
     index = bytearray()
@@ -34,8 +39,9 @@ def write_pages(fh: IO[bytes], pages: Iterable[str]) -> bytes:
             position += len(PAGE_SEPARATOR)
         data = page.encode()
         fh.write(data)
-        index += struct.pack("<QQ", position, position + len(data))
-        position += len(data)
+        end = position + len(data)
+        index += f"{position:0{POSITION_DIGITS}} {end:0{POSITION_DIGITS}}\n".encode()
+        position = end
     return bytes(index)
 
 
@@ -58,8 +64,8 @@ def unpack_range(data: bytes) -> tuple[int, int] | None:
     ``data`` is short, which is a page past the end of the index."""
     if len(data) < ENTRY_SIZE:
         return None
-    start, end = struct.unpack("<QQ", data[:ENTRY_SIZE])
-    return start, end
+    start, end = data[:ENTRY_SIZE].split()
+    return int(start), int(end)
 
 
 def count_pages(index_size: int) -> int:

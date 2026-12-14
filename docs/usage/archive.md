@@ -55,7 +55,7 @@ archive.put_txt(checksum, text, origin="tesseract")
 archive.get_txt(checksum, origin="tesseract")
 ```
 
-For a paged file (a pdf), `put_pages` writes all pages into that same text, joined by a form feed, and `{origin}.pages` next to it: the byte range of each page in the text, one `(start, end)` pair of unsigned 64-bit little-endian integers per page. So `get_page` reads one page with two range requests – the 16 bytes of its index entry, then the page:
+For a paged file (a pdf), `put_pages` writes all pages into that same text, joined by a form feed, and `{origin}.pages` next to it: the byte range of each page in the text, one line of fixed width per page with its `start` and `end` as zero-padded decimals (`000000000055 000000000109`). So `get_page` reads one page with two range requests – the 26 bytes of its index line, then the page:
 
 ```python
 archive.put_pages(checksum, ["page one", "page two"], origin="ingest")
