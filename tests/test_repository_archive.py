@@ -144,6 +144,35 @@ def test_repository_archive_put_text_multi_origin(repo, fixtures_path):
         assert text_default.read_text() == "Default extraction"
 
 
+def test_repository_archive_pages(repo, fixtures_path):
+    archive, base_path = repo
+    checksum = archive.store(fixtures_path / "src" / "utf.txt")
+    pages = ["first page", "", "zweite Seite: äöü €", "last"]
+
+    assert archive.get_page(checksum, 1) is None
+    assert list(archive.iterate_pages(checksum)) == []
+
+    assert archive.put_pages(checksum, pages, origin="ingest") == len(pages)
+
+    for number, page in enumerate(pages, 1):
+        assert archive.get_page(checksum, number, origin="ingest") == page
+    assert archive.get_page(checksum, len(pages) + 1, origin="ingest") is None
+    assert archive.get_page(checksum, 1, origin="other") is None
+    with pytest.raises(ValueError):
+        archive.get_page(checksum, 0, origin="ingest")
+
+    assert list(archive.iterate_pages(checksum, origin="ingest")) == pages
+    # the whole text, stored once
+    assert archive.get_txt(checksum, origin="ingest") == "\f".join(pages)
+    if base_path:
+        key = path.ArchiveKey(checksum)
+        files = {p.name for p in (base_path / key).iterdir()}
+        assert files == {"blob", "ingest.txt", "ingest.pages"}
+
+    with pytest.raises(ValueError):
+        archive.put_data(checksum, "ingest.pages", b"")
+
+
 def test_repository_archive_store_and_retrieve(repo, fixtures_path):
     """Test arbitrary data and blob r/w"""
     archive, base_path = repo

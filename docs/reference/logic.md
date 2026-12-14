@@ -88,6 +88,25 @@ The pure Arrow side of `ParquetStore.merge`: a partition is read as `entity_id`-
         heading_level: 3
         show_root_heading: true
 
+## Paged text
+
+The format behind `ArchiveRepository.put_pages` / `get_page`: the pages in one text, joined by a form feed, and an index of the byte range of each page – see [Archive](../usage/archive.md#extracted-text).
+
+::: ftm_lakehouse.logic.pages.write_pages
+    options:
+        heading_level: 3
+        show_root_heading: true
+
+::: ftm_lakehouse.logic.pages.index_range
+    options:
+        heading_level: 3
+        show_root_heading: true
+
+::: ftm_lakehouse.logic.pages.unpack_range
+    options:
+        heading_level: 3
+        show_root_heading: true
+
 ## Statement Serialization
 
 Statements are packed once, columnwise, by `ftm_lakehouse.model.statement.statements_to_arrow` – see [Model](model.md#statement-schema).

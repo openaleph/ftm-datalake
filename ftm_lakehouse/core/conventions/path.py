@@ -36,6 +36,7 @@ Dataset Layout
                 ab/cd/ef/{checksum}/        # SHA256 split into segments
                     blob                    # file blob (stored once)
                     {origin}.txt            # extracted text (one per engine)
+                    {origin}.pages          # page byte ranges in {origin}.txt
 
             statements/                     # statement store (shard-partitioned)
                 shard={shard}/
@@ -182,6 +183,19 @@ class ArchiveKey(StoreKey):
             ValueError: If ``origin`` is malformed.
         """
         return self / f"{validate_origin(origin)}.txt"
+
+    def pages(self, origin: str) -> StoreKey:
+        """Index of the page byte ranges in the extracted text of one origin.
+
+        Layout: ``archive/5a/6a/cf/.../{origin}.pages``
+
+        Args:
+            origin: The extraction origin / engine name
+
+        Raises:
+            ValueError: If ``origin`` is malformed.
+        """
+        return self / f"{validate_origin(origin)}.pages"
 
 
 ENTITIES_JSON = StoreKey("entities.ftm.json")

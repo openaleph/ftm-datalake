@@ -3,7 +3,7 @@ storage, optional extracted fulltext and raw data."""
 
 from datetime import datetime
 from pathlib import Path
-from typing import IO, BinaryIO, ContextManager, Generator
+from typing import IO, BinaryIO, ContextManager, Generator, Iterable
 
 from anystore.io.read import open_virtual
 from anystore.logic.constants import DEFAULT_MODE
@@ -20,6 +20,13 @@ from ftmq.store.base import DEFAULT_ORIGIN
 
 from ftm_lakehouse.core.conventions import path, tag
 from ftm_lakehouse.core.settings import CHECKSUM_ALGORITHM
+from ftm_lakehouse.logic.pages import (
+    ENTRY_SIZE,
+    count_pages,
+    index_range,
+    unpack_range,
+    write_pages,
+)
 from ftm_lakehouse.repository.base import DatasetHandle
 from ftm_lakehouse.util import validate_checksum
 
@@ -172,13 +179,104 @@ class ArchiveRepository(DatasetHandle):
         ):
             return value
 
+    def put_pages(
+        self, checksum: str, pages: Iterable[str], origin: str = DEFAULT_ORIGIN
+    ) -> int:
+        """Store the extracted text of a paged file: all pages in the text
+        [`get_txt`][ArchiveRepository.get_txt] reads, joined by a form feed,
+        and an index of the byte range of each page next to it.
+
+        Args:
+            checksum: SHA256 checksum of the file
+            pages: The page texts in order, empty pages included
+            origin: The extraction origin / engine name
+
+        Returns:
+            Number of pages written
+
+        Raises:
+            ValueError: If ``checksum`` is not a valid SHA256 hex digest or
+                ``origin`` is not a safe path component
+                (see `validate_origin`).
+        """
+        key = path.ArchiveKey(checksum)
+        with self._store.open(key.txt(origin), "wb") as out:
+            index = write_pages(out, pages)
+        # last, so an index never points into a text that isn't there
+        self._store.put(key.pages(origin), index)
+        return count_pages(len(index))
+
+    def get_page(
+        self, checksum: str, number: int, origin: str = DEFAULT_ORIGIN
+    ) -> str | None:
+        """Get the text of one page, reading only its index entry and its bytes.
+
+        Args:
+            checksum: SHA256 checksum of the file
+            number: Page number, starting at 1
+            origin: The extraction origin / engine name
+
+        Returns:
+            The page text, ``None`` if the file has no pages for this origin
+            or fewer than ``number``
+
+        Raises:
+            ValueError: If ``number`` is lower than 1.
+        """
+        key = path.ArchiveKey(checksum)
+        start, end = index_range(number)
+        try:
+            entry = self._read_range(key.pages(origin), start, end)
+        except Exception:
+            # object stores refuse a range past the end, where a file system
+            # reads nothing
+            if self._store.info(key.pages(origin)).size <= start:
+                return None
+            raise
+        if entry is None:
+            return None
+        page = unpack_range(entry)
+        if page is None:
+            return None
+        data = self._read_range(key.txt(origin), *page)
+        if data is None:
+            return None
+        return data.decode()
+
+    def iterate_pages(
+        self, checksum: str, origin: str = DEFAULT_ORIGIN
+    ) -> Generator[str, None, None]:
+        """Iterate the texts of all pages in order, reading index and text
+        whole. Nothing if the file has no pages for this origin."""
+        key = path.ArchiveKey(checksum)
+        index = self._store.get(key.pages(origin), raise_on_nonexist=False)
+        text = self._store.get(key.txt(origin), raise_on_nonexist=False)
+        if index is None or text is None:
+            return
+        for i in range(0, len(index), ENTRY_SIZE):
+            page = unpack_range(index[i:])
+            if page is not None:
+                yield text[page[0] : page[1]].decode()
+
+    def _read_range(self, key: Uri, start: int, end: int) -> bytes | None:
+        if start == end:
+            # an empty page; `end=0` would read as "to the end" in fsspec
+            return b"" if self._store.exists(key) else None
+        data: bytes | None = self._store.get(
+            key, raise_on_nonexist=False, start=start, end=end
+        )
+        if data is not None and len(data) > end - start:
+            # a http backend that doesn't serve `Range` answers with all of it
+            data = data[start:end]
+        return data
+
     def put_data(self, checksum: str, path: str, data: bytes) -> None:
         """Store raw data at the given path in the checksum's archive directory
 
         Raises:
             ValueError: If ``checksum`` is not a valid SHA256 hex digest or
                 ``path`` is empty, absolute, has a ``..`` segment or is
-                reserved (``blob`` or a top-level ``*.txt``).
+                reserved (``blob`` or a top-level ``*.txt`` / ``*.pages``).
         """
         self._store.put(self._data_key(checksum, path), data)
 
@@ -188,7 +286,7 @@ class ArchiveRepository(DatasetHandle):
         Raises:
             ValueError: If ``checksum`` is not a valid SHA256 hex digest or
                 ``path`` is empty, absolute, has a ``..`` segment or is
-                reserved (``blob`` or a top-level ``*.txt``).
+                reserved (``blob`` or a top-level ``*.txt`` / ``*.pages``).
         """
         return self._store.get(self._data_key(checksum, path))
 
@@ -197,9 +295,10 @@ class ArchiveRepository(DatasetHandle):
         relative = validate_relative_uri(key)
         if not relative:  # "." normalises to nothing
             raise ValueError(f"Invalid empty data path: `{key}`")
-        # the file's content and what `get_txt` reads as extracted text
+        # the file's content and what `get_txt` / `get_page` read as extracted
+        # text
         if relative == path.ARCHIVE_BLOB or (
-            "/" not in relative and relative.endswith(".txt")
+            "/" not in relative and relative.endswith((".txt", ".pages"))
         ):
             raise ValueError(f"Reserved data path: `{key}`")
         return join_relpaths(path.ArchiveKey(checksum), relative)
