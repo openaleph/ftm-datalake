@@ -46,6 +46,24 @@ for checksum in archive.iterate_checksums():  # every blob in the archive
     print(checksum)
 ```
 
+## Extracted Text
+
+Text extracted from a file is stored next to its blob, one per extraction origin (an OCR engine, an ingest stage):
+
+```python
+archive.put_txt(checksum, text, origin="tesseract")
+archive.get_txt(checksum, origin="tesseract")
+```
+
+For a paged file (a pdf), `put_pages` writes all pages into that same text, joined by a form feed, and `{origin}.pages` next to it: the byte range of each page in the text, one `(start, end)` pair of unsigned 64-bit little-endian integers per page. So `get_page` reads one page with two range requests – the 16 bytes of its index entry, then the page:
+
+```python
+archive.put_pages(checksum, ["page one", "page two"], origin="ingest")
+archive.get_page(checksum, 2, origin="ingest")      # "page two"
+list(archive.iterate_pages(checksum, origin="ingest"))
+archive.get_txt(checksum, origin="ingest")          # "page one\fpage two"
+```
+
 ## Extra Metadata
 
 Callers keep their own metadata about a file – where it came from, who crawled it – next to its blob: `put_data` writes raw bytes at a relative path in the blob's directory, `get_data` reads them back:
@@ -57,7 +75,7 @@ archive.put_data(checksum, "my_crawler.json", json.dumps({"url": url}).encode())
 meta = json.loads(archive.get_data(checksum, "my_crawler.json"))
 ```
 
-`blob` and top-level `*.txt` paths are reserved – the content and the extracted text (`put_txt` / `get_txt`).
+`blob` and top-level `*.txt` / `*.pages` paths are reserved – the content, the extracted text (`put_txt` / `get_txt`) and its page index (`put_pages` / `get_page`).
 
 ## File to Entity
 

@@ -18,7 +18,8 @@ lakehouse/
     ├── archive/                  # Content-addressed file storage
     │   └── {ch[0:2]}/{ch[2:4]}/{ch[4:6]}/{checksum}/
     │       ├── blob              # Raw file content (stored once)
-    │       └── {origin}.txt      # Extracted text (one per engine)
+    │       ├── {origin}.txt      # Extracted text (one per engine)
+    │       └── {origin}.pages    # Page byte ranges in {origin}.txt
     │
     ├── statements/               # Delta Lake parquet store
     │   ├── _delta_log/
