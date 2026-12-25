@@ -67,7 +67,7 @@ putfs = {extras = ["client"], version = "^0.6.6"}
 moto = { extras = ["server"], version = "^5.2.7" }
 pytest-asyncio = ">=1.5.0,<1.6.0"
 rangehttpserver = "^1.4.0"
-mkdocstrings-python = "^2.0.11"
+mkdocstrings-python = "^2.0.12"
 sqlalchemy = "^2.1.10"
 uvicorn = "^0.56.0"
 granian = {extras = ["reload"], version = "^2.8.10"}
